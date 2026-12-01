@@ -23,7 +23,7 @@ def test_cli_descriptive_statistics():
     assert "Minimum             : 10.00" in result.output
     assert "Maximum             : 50.00" in result.output
     assert "Range               : 40.00" in result.output
-    assert "Sum                 : 151.00" in result.output
+    assert "Sum                 : 150.00" in result.output
 
 
 @pytest.mark.parametrize(

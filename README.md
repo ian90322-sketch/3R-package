@@ -13,6 +13,7 @@ A Python command-line tool for descriptive statistics.
 - Sample standard deviation
 - Minimum and maximum
 - Range
+- Sum
 
 ## Installation
 

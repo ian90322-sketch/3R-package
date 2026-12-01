@@ -1,5 +1,4 @@
-"""CLI script for the three_r_package package. This will be called on the command line"""
-
+"""Command-line interface for descriptive statistics."""
 
 import click
 
@@ -18,9 +17,7 @@ def three_r_package_cli(numbers):
         values = [float(x.strip()) for x in numbers.split(",")]
         results = describe_numbers(values)
     except ValueError as exc:
-        raise click.BadParameter(
-            str(exc), param_hint="--numbers"
-        ) from exc
+        raise click.BadParameter(str(exc), param_hint="--numbers") from exc
 
     click.echo("Descriptive Statistics")
     click.echo("-" * 30)

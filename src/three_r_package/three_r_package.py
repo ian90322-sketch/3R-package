@@ -1,5 +1,8 @@
 """Example module for the demo package"""
 
+import math
+import statistics
+
 from .logger_config import logger
 
 
@@ -11,10 +14,9 @@ def hello_world(message):
     logger.error("This is ERROR level log message")
     return f"Hello world!: {message}"
 
+
 def describe_numbers(numbers: list[float]) -> dict:
     """Calculate descriptive statistics for a list of numbers."""
-    import statistics
-    import math
 
     if len(numbers) < 2:
         raise ValueError("At least two numbers are required.")
@@ -31,4 +33,5 @@ def describe_numbers(numbers: list[float]) -> dict:
         "Minimum": min(numbers),
         "Maximum": max(numbers),
         "Range": max(numbers) - min(numbers),
+        "Sum": sum(numbers),
     }

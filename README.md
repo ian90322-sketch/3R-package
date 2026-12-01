@@ -51,3 +51,39 @@ Range               : 40.00
 ## Author
 
 Ian Shih
+
+## Release 0.1.0
+
+The Docker image provides a reproducible environment for calculating descriptive statistics.
+
+### Pull the Docker image
+
+```bash
+docker pull ian410106/three_r_package:0.1.0
+```
+
+### Run the Docker image
+
+```bash
+docker run --rm ian410106/three_r_package:0.1.0 --numbers "10,20,30,40,50"
+```
+
+### Expected output
+
+```text
+Descriptive Statistics
+------------------------------
+Count               : 5
+Mean                : 30.00
+Median              : 30.00
+Sample Variance     : 250.00
+Sample Std Dev      : 15.81
+Minimum             : 10.00
+Maximum             : 50.00
+Range               : 40.00
+Sum                 : 150.00
+```
+
+- Package version: 0.1.0
+- Git tag: v0.1.0
+- Docker Hub: https://hub.docker.com/r/ian410106/three_r_package

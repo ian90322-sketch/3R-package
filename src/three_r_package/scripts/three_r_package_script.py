@@ -1,18 +1,41 @@
-"""Command-line interface for descriptive statistics."""
+"""Command-line interface for statistics and SECOM analysis."""
+
+import json
 
 import click
 
+from three_r_package.secom_analysis import analyze_secom
 from three_r_package.three_r_package import describe_numbers
 
 
 @click.command()
 @click.option(
     "--numbers",
-    required=True,
     help="Comma-separated numbers, e.g. 10,20,30,40,50",
 )
-def three_r_package_cli(numbers):
-    """Calculate descriptive statistics."""
+@click.option(
+    "--input",
+    "input_file",
+    type=click.Path(exists=True, dir_okay=False, readable=True),
+    help="Path to a SECOM CSV file.",
+)
+def three_r_package_cli(numbers, input_file):
+    """Calculate descriptive statistics or analyze SECOM data."""
+    if numbers is None and input_file is None:
+        raise click.UsageError("Provide --numbers or --input.")
+
+    if numbers is not None and input_file is not None:
+        raise click.UsageError("Use only one of --numbers or --input.")
+
+    if input_file is not None:
+        try:
+            results = analyze_secom(input_file)
+        except (ValueError, OSError) as exc:
+            raise click.BadParameter(str(exc), param_hint="--input") from exc
+
+        click.echo(json.dumps(results, indent=2))
+        return
+
     try:
         values = [float(x.strip()) for x in numbers.split(",")]
         results = describe_numbers(values)

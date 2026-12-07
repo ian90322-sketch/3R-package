@@ -133,8 +133,14 @@ https://hub.docker.com/r/ian410106/secom-frontend/tags
 
 | Component | Version | Publication status |
 |---|---|---|
-| Backend | Git tag `v0.2.0`, Docker image `ian410106/three_r_package:0.2.0` | Target release; pending |
+| Backend | Git tag `v0.2.0`, Docker image `ian410106/three_r_package:0.2.0` | Published and pulled successfully |
 | Frontend | Git tag `v1.0.2`, Docker image `ian410106/secom-frontend:v1.0.2` | Published and pulled successfully |
+
+Backend release: [v0.2.0](https://github.com/ian90322-sketch/3R-package/releases/tag/v0.2.0), commit [`105dbc9b041f82c6994d3e154ebe2d5524ede9bf`](https://github.com/ian90322-sketch/3R-package/commit/105dbc9b041f82c6994d3e154ebe2d5524ede9bf).
+
+Published backend image digest: `sha256:13d11d723e7c3166f82be00e52a8528cdb87f90008ac96f72bc15b751b6bafcd`.
+
+Frontend release: [v1.0.2](https://github.com/ian90322-sketch/secom-frontend/releases/tag/v1.0.2).
 
 Frontend tag commit: [`5852b36`](https://github.com/ian90322-sketch/secom-frontend/commit/5852b36).
 
@@ -150,10 +156,10 @@ Requirements:
 - Docker
 - Docker Compose
 
-The application is currently available on the development branch. The Compose file builds the backend from the local checkout and the frontend from the fixed Git tag `v1.0.2`. The backend health check must pass before the frontend starts. The updated Compose configuration has been validated with `docker compose config`; a clean-clone startup of this updated configuration remains pending.
+The application is available on `main` and as the fixed release tag `v0.2.0`. The Compose file builds the backend from the local checkout and the frontend from the fixed Git tag `v1.0.2`. The backend health check must pass before the frontend starts. A clean clone of backend tag `v0.2.0` successfully started both services on December 7, 2026. Use the tagged checkout for the exact tested version.
 
 ```bash
-git clone --branch feature/secom-analysis \
+git clone --branch v0.2.0 --single-branch \
   https://github.com/ian90322-sketch/3R-package.git
 
 cd 3R-package
@@ -362,7 +368,7 @@ One Starlette dependency deprecation warning remains and does not prevent the te
 
 The reported coverage is calculated using unit tests only.
 
-The updated GitHub Actions workflow is configured to run automated tests and code-quality checks on pushes and pull requests. `make test-pytest` first measures unit-test coverage and then runs the entire test suite. The new integration test in `tests/integration/test_secom_cli.py` reads the committed SECOM CSV and verifies analysis results, including sample counts, derived rates using `pytest.approx`, weekly trend length, and feature ranking. The latest workflow changes and new test have not yet been pushed or verified in hosted CI.
+The updated GitHub Actions workflow is configured to run automated tests and code-quality checks on pushes and pull requests. `make test-pytest` first measures unit-test coverage and then runs the entire test suite. The new integration test in `tests/integration/test_secom_cli.py` reads the committed SECOM CSV and verifies analysis results, including sample counts, derived rates using `pytest.approx`, weekly trend length, and feature ranking. The push and pull-request CI runs for finalization commit `4a749e6` passed, as observed in the GitHub Actions screenshot (runs #21 and #22).
 
 GitHub Actions:
 
@@ -494,49 +500,55 @@ In this course, reproducibility means agreement under substantially different co
 
 Independent reproduction and new-data experiments are outside the scope of the required final demonstration.
 
-Formal replicability verification using a tagged Git Release installed in a fresh virtual environment and the published Docker image remains pending.
+### Formal release verification — December 7, 2026
+
+The tagged backend `v0.2.0` at commit `105dbc9b041f82c6994d3e154ebe2d5524ede9bf` was cloned into a new directory and installed in a fresh Python 3.12.3 virtual environment using the committed requirements and `pip install .`. The published Docker Hub image `ian410106/three_r_package:0.2.0` uses Python 3.10.22. All runs used the full-report CLI option `--include-cleaned-records`.
+
+| Comparison (reference: fresh local run 1) | Result | Exit code |
+|---|---|---:|
+| Fresh local run 2 — repeatability | PASS | 0 |
+| Published Docker image — replicability | PASS | 0 |
+| Original development environment — additional replicability check | PASS | 0 |
+
+The comparison program reported `PASS: All fields agree.` for each candidate, including the 1,567 × 592 validated records (927,664 cells), column names, dtypes, ordering, missing values, and derived outputs under the declared rules. No tolerance was widened. These are consistency checks, not proof of scientific validity. Dataset fingerprints and environment records are retained with the reports.
 
 ## 13. Docker Release
 
 The GitHub Actions workflow is configured to build, test, and publish a Docker image when a valid release tag is pushed after merging to main.
 
-Target backend release:
+Published backend release: [`v0.2.0`](https://github.com/ian90322-sketch/3R-package/releases/tag/v0.2.0).
 
-`v0.2.0`
+Published Docker Hub image: `ian410106/three_r_package:0.2.0`.
 
-Target Docker Hub image:
-
-`ian410106/three_r_package:0.2.0`
-
-Current status: Pending formal release.
-
-After publication, install the tagged package in a fresh environment:
+The image was pulled successfully, and the fresh installation and full-report comparison passed. To repeat the formal verification, use a new directory (do not overwrite an existing checkout):
 
 ```bash
-python3.12 -m venv ~/secom-release-venv
+git clone --branch v0.2.0 --single-branch \
+  https://github.com/ian90322-sketch/3R-package.git secom-release
+cd secom-release
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip install .
+python -m pip check
 
-source ~/secom-release-venv/bin/activate
-
-pip install \
-  "git+https://github.com/ian90322-sketch/3R-package.git@v0.2.0"
-
+EVIDENCE_DIR=$(mktemp -d "$HOME/secom-release-evidence-XXXXXX")
 three_r_package --input data/uci-secom_corrected.csv \
-  --include-cleaned-records > release_run.json
-```
-
-After the Docker image is published:
-
-```bash
+  --include-cleaned-records > "$EVIDENCE_DIR/local_run_1.json"
+three_r_package --input data/uci-secom_corrected.csv \
+  --include-cleaned-records > "$EVIDENCE_DIR/local_run_2.json"
 docker pull ian410106/three_r_package:0.2.0
-
-docker run --rm \
-  -v "$PWD/data:/data:ro" \
+docker run --rm -v "$PWD/data:/data:ro" \
   ian410106/three_r_package:0.2.0 \
   --input /data/uci-secom_corrected.csv --include-cleaned-records \
-  > release_docker_run.json
+  > "$EVIDENCE_DIR/docker_run.json"
+python scripts/compare_results.py \
+  "$EVIDENCE_DIR/local_run_1.json" \
+  "$EVIDENCE_DIR/local_run_2.json" \
+  "$EVIDENCE_DIR/docker_run.json"
 ```
 
-These commands describe the planned formal release verification and have not yet been verified against the published 0.2.0 release.
+The published-image CLI check is separate from the clean-clone Compose demonstration, which builds the backend from the tagged checkout and the frontend from its fixed source tag.
 
 ## 14. Engineering Evidence
 
@@ -544,7 +556,7 @@ These commands describe the planned formal release verification and have not yet
 
 - Tested commit: [`99308e6`](https://github.com/ian90322-sketch/3R-package/commit/99308e6) (full SHA recorded in `commit_sha.txt`).
 - [GitHub Actions Run #19](https://github.com/ian90322-sketch/3R-package/actions/runs/47795185555): successful testing and formatting checks.
-- [Backend Pull Request #4](https://github.com/ian90322-sketch/3R-package/pull/4): not yet merged; initial peer approval was reported, and review of the latest changes and substantive review permalinks remain pending.
+- [Backend Pull Request #4](https://github.com/ian90322-sketch/3R-package/pull/4): merged into main at `105dbc9`; initial peer approval was reported. Substantive review comments, review of the latest changes, and evidence of an outbound peer review have not been established.
 - Release job not executed because this is a feature-branch push, not a release tag.
 
 ### Latest Local Finalization Checks
@@ -555,7 +567,7 @@ These commands describe the planned formal release verification and have not yet
 - `docker compose config` confirms the frontend build tag `v1.0.2`, backend health dependency, and `BACKEND_URL=http://backend:8000`.
 - The locally built Python 3.12 frontend successfully analyzed the valid SECOM CSV through the backend on a shared Docker network.
 - The published frontend image `v1.0.2` was pulled successfully and passed the Python version and dependency checks.
-- Latest local changes are not yet represented by a hosted CI run or final backend release. The updated Compose clean-clone run, invalid-input/recovery test and backend-unavailable test remain to be verified.
+- The finalization changes were committed as `4a749e6`, passed push and PR CI, and were merged into `main` as `105dbc9`. The formal release verification is recorded below. The standalone backend-unavailable case was observed during development; it was not separately rerun against the final tagged frontend.
 
 ### Full-report Pre-release Evidence
 
@@ -588,29 +600,50 @@ Local evidence directory: `~/secom-evidence-pre-release-aSMaOZ/`
 
 Earlier files include analysis-only JSON captures, environment fingerprints, `clean_clone_sha.txt`, `clean_clone_services.txt`, `clean_clone_logs.txt`, `clean_clone_health.txt`, `invalid_input_response.txt`, `git_ignore_check.txt`, `git_tracked_env_check.txt`, `git_env_history.txt`, and `git_env_history_paths.txt`.
 
-The Dashboard verification files saved in the earlier evidence directory include `dashboard_services.txt`, `dashboard_logs.txt`, `dashboard_http_requests.txt`, `dashboard_health.txt`, `dashboard_backend_url.txt`, and `dashboard_commit_sha.txt`. The valid and invalid requests were observed returning HTTP 200 and 422 respectively; recovery was reported successful after rerunning the valid input. The final tagged version will be verified separately.
+The Dashboard verification files saved in the earlier evidence directory include `dashboard_services.txt`, `dashboard_logs.txt`, `dashboard_http_requests.txt`, `dashboard_health.txt`, `dashboard_backend_url.txt`, and `dashboard_commit_sha.txt`. The valid and invalid requests were observed returning HTTP 200 and 422 respectively; recovery was reported successful after rerunning the valid input. The final tagged version was subsequently verified as described below.
+
+### Formal Release Evidence
+
+- [Finalization commit `4a749e6`](https://github.com/ian90322-sketch/3R-package/commit/4a749e6): push and pull-request CI passed.
+- [Recorded finalization CI run](https://github.com/ian90322-sketch/3R-package/actions/runs/47845279461). The other run's distinct URL has not yet been recorded.
+- [Merged PR #4](https://github.com/ian90322-sketch/3R-package/pull/4) and [tested merge commit `105dbc9`](https://github.com/ian90322-sketch/3R-package/commit/105dbc9b041f82c6994d3e154ebe2d5524ede9bf).
+- [Backend release v0.2.0](https://github.com/ian90322-sketch/3R-package/releases/tag/v0.2.0) and [frontend release v1.0.2](https://github.com/ian90322-sketch/secom-frontend/releases/tag/v1.0.2).
+- [Backend Actions](https://github.com/ian90322-sketch/3R-package/actions) and [Frontend Actions](https://github.com/ian90322-sketch/secom-frontend/actions). Exact main-merge and release workflow run permalinks still need to be recorded; the successful Docker pulls establish image availability.
+
+Local evidence directory: `~/secom-evidence-release-v0.2.0-yvkICO/`. These captures remain outside Git and are available for live inspection on the demonstration machine, not public download.
+
+| Files | Evidence |
+|---|---|
+| `commit_sha.txt`, `git_tag.txt`, `dataset_sha256.txt` | Tested release and input fingerprint |
+| `local_python.txt`, `local_dependencies.txt`, `local_pip_check.txt`, `local_package_version.txt` | Fresh installation environment |
+| `local_run_1.json`, `local_run_2.json`, `repeatability.txt` | Reference, repeated run, PASS |
+| `docker_image_inspect.json`, `docker_python.txt`, `docker_dependencies.txt`, `docker_run.json`, `replicability.txt` | Published-image identity, environment, output, PASS |
+| `agreement_report.txt` | Both fresh-repeat and published-image comparisons PASS, exit code 0 |
+| `original_environment_run.json`, `original_vs_fresh.txt`, `original_commit_sha.txt`, `original_python.txt`, `original_dependencies.txt`, `original_dataset_sha256.txt` | Original development environment comparison PASS, exit code 0; associated fingerprints |
+| `final_services.txt`, `final_compose_logs.txt`, `final_health.txt`, `final_http_requests.txt`, `final_swagger.txt` | Tagged clean-clone startup, health, Swagger status, and request sequence |
+
+Clean-clone system acceptance: backend healthy at port 8000; frontend running at port 8501; `/health` returned HTTP 200 with `{"status":"ok"}`; `/docs` returned HTTP 200. Backend logs recorded three consecutive `/predict` responses: HTTP 200, HTTP 422, HTTP 200, consistent with valid input, invalid input, and recovery.
 
 ### Final Showcase Evidence Status
 
 | Requirement | Status |
 |---|---|
-| Local package installation | Verified |
-| Local automated tests | 96 passed; latest local checks |
-| Hosted CI for development commit | Previously recorded at `99308e6`; latest changes pending hosted CI |
-| Development full-report repeatability | PASS at `99308e6` |
-| Development full-report Docker replicability | PASS at `99308e6` |
-| Clean clone and container startup | Verified |
-| Backend health response | HTTP 200 |
-| Invalid CSV rejection | HTTP 422 |
-| Environment file management | Verified for checked paths; complete credential-history review pending |
-| Development Dashboard valid/invalid/recovery | Verified by operation report at `c75a90c` |
-| Final release clean-clone browser demonstration | Pending |
-| Formal Release installation | Pending |
-| Published Docker image verification | Frontend v1.0.2 pull and environment checks passed; backend 0.2.0 pending |
-| Final CI and evidence permalinks | Pending |
-| Peer review and collaboration evidence | Initial approval reported; latest substantive review and required collaboration evidence pending |
+| Local package installation and automated tests | Verified; 96 tests passed |
+| Push and pull-request CI | Passed for `4a749e6` |
+| Tagged fresh installation | PASS at `105dbc9` |
+| Full-report repeatability | PASS |
+| Full-report published Docker replicability | PASS |
+| Original vs fresh environment comparison | PASS |
+| Published Docker images | Both pulled successfully |
+| Tagged clean-clone startup | Backend healthy, frontend running |
+| Health and Swagger | HTTP 200 |
+| Valid / invalid / recovery requests | HTTP 200 / 422 / 200 |
+| Environment file management | Verified for checked paths; comprehensive credential-history review not established |
+| Release CI evidence permalinks | Actions pages linked; exact release-run URLs not yet recorded |
+| Peer review and collaboration | Initial approval reported; substantive and outbound review evidence remains incomplete |
+| Live final presentation | Not yet performed |
 
-Final release evidence will be captured separately using the final demonstrated commit.
+This README records verification of the fixed release `v0.2.0`. Documentation updates after the release do not change its code, tag, or Docker image.
 
 ## 15. Real-World Applications
 

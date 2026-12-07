@@ -47,7 +47,7 @@ Repeatability means obtaining agreeing results under the same conditions.
 
 In this project, I executed the same SECOM analysis twice using the same dataset, code version, and local Python environment.
 
-The agreement comparison passed.
+The agreement comparison passed. I repeated the same check after cloning the fixed release `v0.2.0` into a new Python 3.12.3 virtual environment. Both full reports agreed, and the comparator returned exit code 0.
 
 #### Replicability
 
@@ -61,7 +61,7 @@ All analysis fields and the complete validated records (1,567 rows and 592 colum
 
 This demonstrated pre-release replicability across different execution environments.
 
-Formal verification using a tagged Release installed in a fresh virtual environment and the published Docker image remains to be completed.
+I subsequently cloned the formal tag `v0.2.0` at commit `105dbc9`, installed the package in a fresh Python 3.12.3 virtual environment, and ran the published Docker Hub image using Python 3.10.22. The fresh local reference agreed with the Docker output and with a run in the original development environment. Both comparisons returned exit code 0. This reinforced the importance of testing the published artifact rather than relying only on a development build.
 
 #### Reproducibility
 
@@ -86,9 +86,9 @@ For this project, I recorded:
 - Invalid-input API responses.
 - Environment file tracking and history.
 
-The latest local `make test-all` run completed with 96 passing automated tests: 75 unit tests and 21 integration tests. These include the new committed-dataset CLI integration test, 13 cleaned-record unit tests, 4 cleaned-record CLI integration tests, and the original 34 agreement unit tests. All formatting and linting checks passed. The earlier GitHub Actions Run #19 was recorded as passing for commit `99308e6`; hosted CI for the latest changes remains to be verified.
+The latest local `make test-all` run completed with 96 passing automated tests: 75 unit tests and 21 integration tests. These include the new committed-dataset CLI integration test, 13 cleaned-record unit tests, 4 cleaned-record CLI integration tests, and the original 34 agreement unit tests. All formatting and linting checks passed. The earlier GitHub Actions Run #19 was recorded as passing for commit `99308e6`; the subsequent push and pull-request CI runs for `4a749e6` passed. PR #4 was merged into main at `105dbc9`.
 
-The frontend was tagged as `v1.0.2` and published to Docker Hub. I successfully pulled the image, confirmed Python 3.12.16, and verified that its installed dependencies were consistent. The formal backend release and final clean-clone integration verification are still pending.
+The frontend was tagged as `v1.0.2` and published to Docker Hub. I successfully pulled the image, confirmed Python 3.12.16, and verified that its installed dependencies were consistent. I also published backend `v0.2.0` to Docker Hub and verified the tagged fresh installation. A clean clone of this release started both containers using Docker Compose. The health endpoint and Swagger documentation returned HTTP 200, and the backend logs showed HTTP 200, 422, and 200 for the valid-input, invalid-input, and recovery sequence. I retained release fingerprints and full-report comparisons separately from the development evidence. The initial peer approval was reported, but substantive review and outbound-review evidence remain incomplete; I recognize that passing tests does not replace independent code review.
 
 The SECOM analysis and agreement modules both achieved 100% unit test coverage.
 

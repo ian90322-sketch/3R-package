@@ -9,3 +9,13 @@ build/
 *__pycache__
 .idea
 .vscode
+# Virtual environments
+.venv/
+venv/
+
+# Environment configuration
+.env
+.env.*
+
+# Git metadata
+.git/

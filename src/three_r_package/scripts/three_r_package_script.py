@@ -19,7 +19,12 @@ from three_r_package.three_r_package import describe_numbers
     type=click.Path(exists=True, dir_okay=False, readable=True),
     help="Path to a SECOM CSV file.",
 )
-def three_r_package_cli(numbers, input_file):
+@click.option(
+    "--include-cleaned-records",
+    is_flag=True,
+    help="Include validated records and data types for agreement checks.",
+)
+def three_r_package_cli(numbers, input_file, include_cleaned_records):
     """Calculate descriptive statistics or analyze SECOM data."""
     if numbers is None and input_file is None:
         raise click.UsageError("Provide --numbers or --input.")
@@ -27,13 +32,20 @@ def three_r_package_cli(numbers, input_file):
     if numbers is not None and input_file is not None:
         raise click.UsageError("Use only one of --numbers or --input.")
 
+    if include_cleaned_records and input_file is None:
+        raise click.UsageError("--include-cleaned-records requires --input.")
+
     if input_file is not None:
         try:
-            results = analyze_secom(input_file)
+            results = analyze_secom(
+                input_file,
+                include_cleaned_records=include_cleaned_records,
+            )
+            output = json.dumps(results, indent=2, allow_nan=False)
         except (ValueError, OSError) as exc:
             raise click.BadParameter(str(exc), param_hint="--input") from exc
 
-        click.echo(json.dumps(results, indent=2))
+        click.echo(output)
         return
 
     try:

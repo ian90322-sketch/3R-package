@@ -116,13 +116,41 @@ def check_data_quality(data):
     }
 
 
-def analyze_secom(source):
-    """Run all SECOM analyses and return a combined report."""
+def _json_value(value):
+    """Convert validated values to JSON-compatible values."""
+    if pd.isna(value):
+        return None
+
+    if isinstance(value, pd.Timestamp):
+        return value.isoformat()
+
+    return value
+
+
+def export_cleaned_records(data):
+    """Preserve validated values, column types and ordering."""
+    return {
+        "columns": list(data.columns),
+        "dtypes": [str(dtype) for dtype in data.dtypes],
+        "rows": [
+            [_json_value(value) for value in row]
+            for row in data.itertuples(index=False, name=None)
+        ],
+    }
+
+
+def analyze_secom(source, *, include_cleaned_records=False):
+    """Run all SECOM analyses and optionally include cleaned records."""
     data = load_secom(source)
 
-    return {
+    report = {
         "overview": calculate_yield(data),
         "weekly_trend": weekly_defect_rate(data),
         "top_features": rank_features(data),
         "data_quality": check_data_quality(data),
     }
+
+    if include_cleaned_records:
+        report["cleaned_records"] = export_cleaned_records(data)
+
+    return report

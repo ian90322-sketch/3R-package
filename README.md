@@ -1,4 +1,3 @@
-
 # SECOM Analytics
 
 **Semiconductor Yield Monitoring & Process Analysis Dashboard**
@@ -47,6 +46,7 @@ Missing feature values are treated as missing values, not zeros.
 - CSV validation and error handling
 - Command-line and web interfaces
 - Automated cross-environment agreement comparison
+- Optional export of validated records, column names, and data types for engineering verification
 
 ## 4. System Architecture
 
@@ -202,6 +202,15 @@ Run SECOM analysis:
 three_r_package --input data/uci-secom_corrected.csv
 ```
 
+Export a full report for agreement verification:
+
+```bash
+three_r_package --input data/uci-secom_corrected.csv \
+  --include-cleaned-records > full_report.json
+```
+
+The optional flag includes `cleaned_records` (ordered `columns`, `dtypes`, and `rows`) in the JSON report. It uses the same validated DataFrame as the analysis. Dates are ISO-formatted strings, missing values are JSON `null`, and numeric values are not rounded by the exporter. The flag requires `--input` and does not change the default CLI or API response structure. For the supplied dataset, the export contains 1,567 rows and 592 columns, including 590 process features, with 41,951 missing feature values.
+
 Run descriptive statistics:
 
 ```bash
@@ -279,10 +288,12 @@ Verified development results:
 
 | Test or Quality Metric | Result |
 |---|---:|
-| Unit tests | 62 passed |
-| Integration tests | 16 passed |
-| Total tests | 78 passed |
-| Agreement unit tests | 34 passed |
+| Unit tests | 75 passed |
+| Integration tests | 20 passed |
+| Total tests | 95 passed |
+| Original agreement unit tests | 34 passed |
+| Cleaned-record unit tests | 13 passed |
+| Cleaned-record CLI integration tests | 4 passed |
 | Overall unit test coverage | 74% |
 | SECOM analysis coverage | 100% |
 | Agreement module coverage | 100% |
@@ -313,6 +324,7 @@ The agreement module compares complete JSON analysis reports without dropping fi
 
 Exact comparison is required for:
 
+- All exported validated records (including raw feature values, row and column order, and declared column dtypes)
 - Sample counts
 - Feature identifiers
 - Dates
@@ -354,6 +366,8 @@ Agreement tests are located in:
 
 `tests/unit/test_agreement.py`
 
+Cleaned-record export and comparison tests are in `tests/unit/test_cleaned_records.py`. CLI behavior is tested in `tests/integration/test_cleaned_records_cli.py`.
+
 Example:
 
 ```bash
@@ -369,7 +383,7 @@ Exit codes:
 - 1: Differences detected
 - 2: Input file or JSON parsing error
 
-The comparison covers the declared analysis report returned by the application.
+For full verification, generate every compared report with `--include-cleaned-records`. The default report is still supported, but comparing default reports alone does not verify the validated records. A raw feature difference of approximately 1e-10, a null replaced by zero, a changed date or data type, and changes to row or column ordering were deliberately tested and correctly rejected. Only the five declared derived fields receive tolerance; all cleaned-record numeric values are compared with zero tolerance.
 
 ## 12. Repeatability and Replicability
 
@@ -377,7 +391,7 @@ The comparison covers the declared analysis report returned by the application.
 
 Repeatability means agreement under the same execution conditions.
 
-Two local runs were performed using the same dataset, code version, and Python environment.
+Two local runs were performed using the same dataset, code version (`99308e6`), and Python environment with `--include-cleaned-records`.
 
 Result: PASS.
 
@@ -385,12 +399,12 @@ Result: PASS.
 
 Replicability means agreement under slightly different execution conditions.
 
-The same analysis was executed locally and inside a Docker container.
+The same full-report analysis was executed locally and inside a Docker container built from development commit `99308e6`.
 
 | Environment | Python | Package |
 |---|---|---|
 | Local virtual environment | 3.12.3 | 0.2.0 |
-| Development Docker container | 3.10.22 | 0.2.0 |
+| Development Docker container | 3.10 series (exact version in `docker_python.txt`) | 0.2.0 |
 
 Verified pre-release results:
 
@@ -399,11 +413,30 @@ Verified pre-release results:
 | Local Run 1 vs. Local Run 2 | PASS |
 | Local Run 1 vs. Docker Run | PASS |
 
-All report fields satisfied the declared agreement rules.
+All report fields, including 927,664 cleaned-record cells, 592 column names and 592 column dtype declarations, satisfied the declared agreement rules.
 
 The comparison program returned exit code 0.
 
-A deliberately modified sample count was also tested. The comparison program correctly detected the difference and returned exit code 1.
+An earlier deliberately modified sample count was correctly rejected with exit code 1. The current cleaned-record checks also rejected eight distinct modifications; all nine manual checks (including the identical-report case) passed.
+
+To reproduce the current development comparison from the repository root with the package installed in the active virtual environment:
+
+```bash
+EVIDENCE_DIR="$HOME/secom-evidence-full-$(git rev-parse --short HEAD)"
+mkdir -p "$EVIDENCE_DIR"
+three_r_package --input data/uci-secom_corrected.csv \
+  --include-cleaned-records > "$EVIDENCE_DIR/local_run_1.json"
+three_r_package --input data/uci-secom_corrected.csv \
+  --include-cleaned-records > "$EVIDENCE_DIR/local_run_2.json"
+docker build -t secom-backend:full-pre-release .
+docker run --rm -v "$PWD/data:/data:ro" secom-backend:full-pre-release \
+  --input /data/uci-secom_corrected.csv --include-cleaned-records \
+  > "$EVIDENCE_DIR/docker_run.json"
+python scripts/compare_results.py \
+  "$EVIDENCE_DIR/local_run_1.json" \
+  "$EVIDENCE_DIR/local_run_2.json" \
+  "$EVIDENCE_DIR/docker_run.json"
+```
 
 ### Reproducibility
 
@@ -437,7 +470,8 @@ source ~/secom-release-venv/bin/activate
 pip install \
   "git+https://github.com/ian90322-sketch/3R-package.git@v0.2.0"
 
-three_r_package --input data/uci-secom_corrected.csv
+three_r_package --input data/uci-secom_corrected.csv \
+  --include-cleaned-records > release_run.json
 ```
 
 After the Docker image is published:
@@ -448,63 +482,53 @@ docker pull ian410106/three_r_package:0.2.0
 docker run --rm \
   -v "$PWD/data:/data:ro" \
   ian410106/three_r_package:0.2.0 \
-  --input /data/uci-secom_corrected.csv
+  --input /data/uci-secom_corrected.csv --include-cleaned-records \
+  > release_docker_run.json
 ```
 
 These commands describe the planned formal release verification and have not yet been verified against the published 0.2.0 release.
 
 ## 14. Engineering Evidence
 
-### Tested Development Version
+### Latest Tested Development Version
 
-Tested commit SHA:
+- Tested commit: [`99308e6`](https://github.com/ian90322-sketch/3R-package/commit/99308e6) (full SHA recorded in `commit_sha.txt`).
+- [GitHub Actions Run #19](https://github.com/ian90322-sketch/3R-package/actions/runs/47795185555): successful testing and formatting checks.
+- [Backend Pull Request #4](https://github.com/ian90322-sketch/3R-package/pull/4): open, peer review pending.
+- Release job not executed because this is a feature-branch push, not a release tag.
 
-`e759f8611d348ea0c2f62a42be9326ed453c1e08`
+### Full-report Pre-release Evidence
 
-Commit:
+Local evidence directory: `~/secom-evidence-full-99308e6/`
 
-https://github.com/ian90322-sketch/3R-package/commit/e759f8611d348ea0c2f62a42be9326ed453c1e08
-
-GitHub Actions workflow run: #17
-
-Result: Successful testing and formatting checks.
-
-The release job was skipped because no release tag was pushed.
-
-### Pre-release Evidence Files
-
-A total of 22 evidence files were captured.
-
-Local evidence directory:
-
-`~/secom-evidence-pre-release-aSMaOZ/`
-
-These files are development evidence stored locally and are not yet published in the repository.
+13 evidence files were captured for the full-report comparison on December 7, 2026. The three JSON captures occupy about 41 MB in total. These files remain local, outside the repository; the paths below are for live evidence inspection, not public download links.
 
 | File | Description |
 |---|---|
-| commit_sha.txt | Tested Git commit |
-| dataset_sha256.txt | Input dataset fingerprint |
+| commit_sha.txt | Full tested Git SHA |
+| dataset_sha256.txt | Input CSV fingerprint |
 | local_python.txt | Local Python version |
-| local_dependencies.txt | Local dependencies |
-| local_run_1.json | Reference analysis output |
-| local_run_2.json | Repeated local output |
-| repeatability.txt | Repeatability comparison |
+| local_dependencies.txt | Local dependency versions |
+| local_run_1.json | Full reference report |
+| local_run_2.json | Full repeated report |
+| repeatability.txt | Local comparison result |
 | docker_python.txt | Docker Python version |
-| docker_dependencies.txt | Docker dependencies |
-| docker_image_id.txt | Docker image identifier |
-| docker_run.json | Docker analysis output |
-| replicability.txt | Cross-environment comparison |
-| agreement_report.txt | Combined comparison report |
-| clean_clone_sha.txt | Clean clone commit SHA |
-| clean_clone_services.txt | Running Docker services |
-| clean_clone_logs.txt | Container logs |
-| clean_clone_health.txt | HTTP health response |
-| invalid_input_response.txt | HTTP 422 response |
-| git_ignore_check.txt | Git ignore verification |
-| git_tracked_env_check.txt | Tracked environment files |
-| git_env_history.txt | Environment file history |
-| git_env_history_paths.txt | Historical environment paths |
+| docker_dependencies.txt | Docker dependency versions |
+| docker_image_id.txt | Development image identifier |
+| docker_run.json | Full Docker report |
+| replicability.txt | Local versus Docker comparison |
+| agreement_report.txt | Combined comparison, both candidates PASS |
+
+### Earlier Development Evidence
+
+Local evidence directory: `~/secom-evidence-pre-release-aSMaOZ/`
+
+- [`e759f8611d348ea0c2f62a42be9326ed453c1e08`](https://github.com/ian90322-sketch/3R-package/commit/e759f8611d348ea0c2f62a42be9326ed453c1e08): earlier analysis-report comparison, clean clone and environment-path checks (CI Run #17).
+- [`c75a90c`](https://github.com/ian90322-sketch/3R-package/commit/c75a90c): [CI Run #18](https://github.com/ian90322-sketch/3R-package/actions/runs/47673884379) and main working-copy Dashboard verification.
+
+Earlier files include analysis-only JSON captures, environment fingerprints, `clean_clone_sha.txt`, `clean_clone_services.txt`, `clean_clone_logs.txt`, `clean_clone_health.txt`, `invalid_input_response.txt`, `git_ignore_check.txt`, `git_tracked_env_check.txt`, `git_env_history.txt`, and `git_env_history_paths.txt`.
+
+The Dashboard verification files saved in the earlier evidence directory include `dashboard_services.txt`, `dashboard_logs.txt`, `dashboard_http_requests.txt`, `dashboard_health.txt`, `dashboard_backend_url.txt`, and `dashboard_commit_sha.txt`. The valid and invalid requests were observed returning HTTP 200 and 422 respectively; recovery was reported successful after rerunning the valid input. The final tagged version will be verified separately.
 
 ### Final Showcase Evidence Status
 
@@ -513,13 +537,14 @@ These files are development evidence stored locally and are not yet published in
 | Local package installation | Verified |
 | Local automated tests | Verified |
 | Hosted CI for development commit | Verified |
-| Development repeatability | PASS |
-| Development Docker replicability | PASS |
+| Development full-report repeatability | PASS at `99308e6` |
+| Development full-report Docker replicability | PASS at `99308e6` |
 | Clean clone and container startup | Verified |
 | Backend health response | HTTP 200 |
 | Invalid CSV rejection | HTTP 422 |
-| Environment file management | Verified for checked paths |
-| Latest clean-clone browser demonstration | Pending confirmation |
+| Environment file management | Verified for checked paths; complete credential-history review pending |
+| Development Dashboard valid/invalid/recovery | Verified by operation report at `c75a90c` |
+| Final release clean-clone browser demonstration | Pending |
 | Formal Release installation | Pending |
 | Published Docker image verification | Pending |
 | Final CI and evidence permalinks | Pending |

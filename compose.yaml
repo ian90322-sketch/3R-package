@@ -23,7 +23,7 @@ services:
       start_period: 10s
 
   frontend:
-    build: https://github.com/ian90322-sketch/secom-frontend.git#v1.0.0
+    build: https://github.com/ian90322-sketch/secom-frontend.git#v1.0.2
     ports:
       - "127.0.0.1:8501:8501"
     environment:

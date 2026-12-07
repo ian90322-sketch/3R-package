@@ -1,7 +1,9 @@
 """Integration tests for the SECOM command-line interface."""
 
 import json
+from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from three_r_package.scripts.three_r_package_script import (
@@ -83,3 +85,32 @@ def test_cli_both_arguments(tmp_path):
     )
 
     assert result.exit_code == 2
+
+
+def test_secom_cli_on_committed_dataset():
+    """Verify CLI analysis using the committed SECOM dataset."""
+    project_root = Path(__file__).resolve().parents[2]
+    csv_file = project_root / "data" / "uci-secom_corrected.csv"
+
+    assert csv_file.is_file()
+
+    result = CliRunner().invoke(
+        three_r_package_cli,
+        ["--input", str(csv_file)],
+    )
+
+    assert result.exit_code == 0, result.output
+
+    report = json.loads(result.output)
+    overview = report["overview"]
+
+    assert overview["total"] == 1567
+    assert overview["passed"] == 1463
+    assert overview["failed"] == 104
+
+    assert overview["yield_rate"] == pytest.approx(1463 / 1567 * 100)
+    assert overview["defect_rate"] == pytest.approx(104 / 1567 * 100)
+
+    assert len(report["weekly_trend"]) == 14
+    assert len(report["top_features"]) == 10
+    assert report["top_features"][0]["feature"] == "59"

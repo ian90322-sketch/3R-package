@@ -1,6 +1,8 @@
 name: Python Package CI
 
-on: [push]
+on:
+  push:
+  pull_request:
 
 permissions:
   # Important for at least docker gha cache

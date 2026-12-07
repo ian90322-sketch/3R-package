@@ -33,6 +33,10 @@ I also learned that testing must include deliberately incorrect results to ensur
 
 I extended the CLI with an optional cleaned-record export to compare the actual validated data, not only aggregate reports. The export preserves dates, missing values, numeric values, column types, and ordering. I learned that two reports can agree even if the underlying processing is wrong, so unit tests must independently verify the declared behavior. A deliberately introduced tiny difference in a raw feature value was rejected without widening the tolerance.
 
+I also encountered a connection failure when testing the Python 3.12 frontend in a standalone Docker container. The frontend could not resolve the backend service name because the containers were on different networks. Joining the frontend to the Compose network resolved the connection problem and allowed the valid SECOM CSV to be analyzed successfully. This taught me that container networking and environment configuration are part of application behavior, not just deployment details.
+
+During finalization, I added pull-request CI triggers and a CLI integration test that reads the committed SECOM CSV. Flake8 detected unused imports and a duplicate test-function definition even though pytest could pass the collected tests. Removing the duplicate definition and rerunning all checks taught me why linting and functional tests complement each other.
+
 ### 3. The Three Rs
 
 This course introduced three important concepts for scientific computing and software engineering.
@@ -82,7 +86,9 @@ For this project, I recorded:
 - Invalid-input API responses.
 - Environment file tracking and history.
 
-The project currently contains 95 passing automated tests: 75 unit tests and 20 integration tests. The latest additions are 13 cleaned-record unit tests and 4 CLI integration tests, alongside the original 34 agreement unit tests. GitHub Actions Run #19 passed for commit `99308e6`.
+The latest local `make test-all` run completed with 96 passing automated tests: 75 unit tests and 21 integration tests. These include the new committed-dataset CLI integration test, 13 cleaned-record unit tests, 4 cleaned-record CLI integration tests, and the original 34 agreement unit tests. All formatting and linting checks passed. The earlier GitHub Actions Run #19 was recorded as passing for commit `99308e6`; hosted CI for the latest changes remains to be verified.
+
+The frontend was tagged as `v1.0.2` and published to Docker Hub. I successfully pulled the image, confirmed Python 3.12.16, and verified that its installed dependencies were consistent. The formal backend release and final clean-clone integration verification are still pending.
 
 The SECOM analysis and agreement modules both achieved 100% unit test coverage.
 
@@ -98,15 +104,15 @@ For example, a production monitoring tool could automatically analyze manufactur
 
 ### 6. Action Plan
 
-My next three steps are:
+My proposed action plan begins in January 2027 and focuses on a real manufacturing or industrial data-analysis workflow. If actual production data are unavailable, I will use an appropriately licensed public dataset or synthetic example rather than exposing confidential data.
 
-1. Identify a real manufacturing or data analysis workflow that involves repetitive reporting.
+| Target date | Action | Success criteria |
+|---|---|---|
+| January 2027 | Identify one repetitive manufacturing-quality reporting workflow and define its intended user, input schema, output, and decision purpose. | Document one concrete use case, a shareable example input, and the expected report with at least three measurable indicators. |
+| February 2027 | Convert the workflow into a reusable Python package with a CLI, input validation, documented dependencies, and automated CI. | A fresh virtual environment can install and run the package; at least one valid-input integration test and one invalid-input test pass, along with all other declared checks on push and pull request. |
+| March 2027 | Add a dashboard and containerize the application, then compare outputs across execution environments. | Start the system with one Compose command, demonstrate valid and invalid inputs and recovery, and obtain passing agreement comparisons for two local runs, a fresh installation of a tagged release, and the corresponding published container image. |
 
-2. Convert the analytical workflow into a reusable Python package with input validation, automated tests, and documented dependencies.
-
-3. Develop an accessible dashboard, deploy it using Docker, and verify the agreement of outputs across execution environments.
-
-Target start date: January 2027.
+I will retain version identifiers, dataset fingerprints, environment information, test results, and comparison reports as evidence of completion.
 
 ### 7. Conclusion
 

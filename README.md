@@ -8,6 +8,10 @@
 
 SECOM Analytics is a containerized data analysis application designed to help semiconductor manufacturing engineers monitor production yield, investigate candidate process features associated with defects, and evaluate data quality.
 
+**Research question:** Which weeks show elevated defect rates, and which measured process features differ most between passed and failed samples?
+
+**Intended user and decision:** Semiconductor process and quality engineers can use the results to prioritize time periods and process features for follow-up investigation and identify data-quality problems before further analysis. The results support exploratory investigation, not causal conclusions or automated production decisions.
+
 The application uses the publicly available UCI SECOM semiconductor manufacturing dataset.
 
 The project demonstrates how statistical analysis can be transformed into a tested, version-controlled, and deployable software application.
@@ -23,7 +27,11 @@ The project demonstrates how statistical analysis can be transformed into a test
 | Overall yield rate | 93.36% |
 | Overall defect rate | 6.64% |
 
-Source: https://archive.ics.uci.edu/dataset/179/secom
+Source: [UCI Machine Learning Repository — SECOM](https://archive.ics.uci.edu/dataset/179/secom)
+
+Citation: McCann, M. & Johnston, A. (2008). SECOM [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C54305.
+
+Dataset license: [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). The license permits sharing and adaptation with attribution. This repository uses a CSV-formatted version of the public SECOM data, rather than the original separate data and label text files. The table above describes the supplied CSV, which contains 590 numeric process-feature columns.
 
 Dataset file:
 
@@ -35,6 +43,24 @@ The Pass/Fail column uses:
 - 1: Failed sample
 
 Missing feature values are treated as missing values, not zeros.
+
+### Expected Input
+
+A CSV with a `Time` column containing valid timestamps, a `Pass/Fail` column containing -1 or 1, and at least one numeric process-feature column with a numeric column name (e.g. `0`, `1`, `2`). The committed example uses feature names `0` through `589`. The file must contain at least one data row. Missing feature values are permitted; invalid dates, labels and nonnumeric or infinite feature values are rejected.
+
+### Expected Output
+
+The CLI and API return a JSON analysis report. The frontend displays the corresponding tables and charts.
+
+| JSON field | Meaning |
+|---|---|
+| `overview` | Total, passed and failed sample counts, yield and defect percentages |
+| `weekly_trend` | Weekly sample counts and defect rates |
+| `top_features` | Up to ten candidate process features ranked by the absolute pass/fail mean difference divided by overall sample standard deviation, subject to data-availability and variability checks |
+| `data_quality` | Missing values, constant features and duplicate-row information |
+| `cleaned_records` | Optional CLI-only export of validated records, ordered columns and dtypes for agreement verification |
+
+The repository includes the committed SECOM CSV for valid-input testing and `data/bad_sample.csv` for invalid-input testing.
 
 ## 3. Features
 
@@ -93,13 +119,28 @@ Frontend:
 
 https://github.com/ian90322-sketch/secom-frontend
 
-Frontend release:
+Frontend source tag:
 
-https://github.com/ian90322-sketch/secom-frontend/tree/v1.0.0
+https://github.com/ian90322-sketch/secom-frontend/tree/v1.0.2
 
-Docker Hub:
+Backend Docker Hub:
 
 https://hub.docker.com/r/ian410106/three_r_package/tags
+
+Frontend Docker Hub:
+
+https://hub.docker.com/r/ian410106/secom-frontend/tags
+
+| Component | Version | Publication status |
+|---|---|---|
+| Backend | Git tag `v0.2.0`, Docker image `ian410106/three_r_package:0.2.0` | Target release; pending |
+| Frontend | Git tag `v1.0.2`, Docker image `ian410106/secom-frontend:v1.0.2` | Published and pulled successfully |
+
+Frontend tag commit: [`5852b36`](https://github.com/ian90322-sketch/secom-frontend/commit/5852b36).
+
+Published frontend image digest: `sha256:b6ec2d88644b1cbf2535a1d09d7b55ee51c64cce0b849319cf09ef587d33e252`.
+
+The published frontend image reports Python 3.12.16 and passes `python -m pip check`.
 
 ## 6. Quick Start
 
@@ -109,7 +150,7 @@ Requirements:
 - Docker
 - Docker Compose
 
-The application is currently available on the development branch.
+The application is currently available on the development branch. The Compose file builds the backend from the local checkout and the frontend from the fixed Git tag `v1.0.2`. The backend health check must pass before the frontend starts. The updated Compose configuration has been validated with `docker compose config`; a clean-clone startup of this updated configuration remains pending.
 
 ```bash
 git clone --branch feature/secom-analysis \
@@ -230,7 +271,15 @@ Expected descriptive statistics include:
 | GET | /health | Check backend readiness |
 | POST | /predict | Upload and analyze a CSV file |
 
-The CSV must be uploaded using the multipart field named `file`.
+The CSV must be uploaded using the multipart field named `file`. A healthy backend returns `{"status":"ok"}` from `/health`. Invalid CSV input returns HTTP 422.
+
+To start the API without Compose, install the package in an activated virtual environment and run:
+
+```bash
+uvicorn three_r_package.api:app --host 127.0.0.1 --port 8000
+```
+
+Swagger UI is available at http://127.0.0.1:8000/docs.
 
 Validation rules:
 
@@ -284,13 +333,14 @@ make install-dev
 make test-all
 ```
 
-Verified development results:
+Verified local development results (December 7, 2026, including the new committed-dataset integration test):
 
 | Test or Quality Metric | Result |
 |---|---:|
 | Unit tests | 75 passed |
-| Integration tests | 20 passed |
-| Total tests | 95 passed |
+| Integration tests | 21 passed |
+| Total tests | 96 passed |
+| Committed-dataset CLI integration test | Passed |
 | Original agreement unit tests | 34 passed |
 | Cleaned-record unit tests | 13 passed |
 | Cleaned-record CLI integration tests | 4 passed |
@@ -312,7 +362,7 @@ One Starlette dependency deprecation warning remains and does not prevent the te
 
 The reported coverage is calculated using unit tests only.
 
-GitHub Actions performs automated testing and code quality checks on pushed commits.
+The updated GitHub Actions workflow is configured to run automated tests and code-quality checks on pushes and pull requests. `make test-pytest` first measures unit-test coverage and then runs the entire test suite. The new integration test in `tests/integration/test_secom_cli.py` reads the committed SECOM CSV and verifies analysis results, including sample counts, derived rates using `pytest.approx`, weekly trend length, and feature ranking. The latest workflow changes and new test have not yet been pushed or verified in hosted CI.
 
 GitHub Actions:
 
@@ -490,12 +540,22 @@ These commands describe the planned formal release verification and have not yet
 
 ## 14. Engineering Evidence
 
-### Latest Tested Development Version
+### Previously Recorded Full-report Development Version
 
 - Tested commit: [`99308e6`](https://github.com/ian90322-sketch/3R-package/commit/99308e6) (full SHA recorded in `commit_sha.txt`).
 - [GitHub Actions Run #19](https://github.com/ian90322-sketch/3R-package/actions/runs/47795185555): successful testing and formatting checks.
-- [Backend Pull Request #4](https://github.com/ian90322-sketch/3R-package/pull/4): open, peer review pending.
+- [Backend Pull Request #4](https://github.com/ian90322-sketch/3R-package/pull/4): not yet merged; initial peer approval was reported, and review of the latest changes and substantive review permalinks remain pending.
 - Release job not executed because this is a feature-branch push, not a release tag.
+
+### Latest Local Finalization Checks
+
+- 96 automated tests passed (75 unit and 21 integration tests), with one Starlette deprecation warning.
+- isort, Black, Flake8, Pylint (10/10), and Hadolint passed.
+- The committed-dataset CLI integration test passed.
+- `docker compose config` confirms the frontend build tag `v1.0.2`, backend health dependency, and `BACKEND_URL=http://backend:8000`.
+- The locally built Python 3.12 frontend successfully analyzed the valid SECOM CSV through the backend on a shared Docker network.
+- The published frontend image `v1.0.2` was pulled successfully and passed the Python version and dependency checks.
+- Latest local changes are not yet represented by a hosted CI run or final backend release. The updated Compose clean-clone run, invalid-input/recovery test and backend-unavailable test remain to be verified.
 
 ### Full-report Pre-release Evidence
 
@@ -535,8 +595,8 @@ The Dashboard verification files saved in the earlier evidence directory include
 | Requirement | Status |
 |---|---|
 | Local package installation | Verified |
-| Local automated tests | Verified |
-| Hosted CI for development commit | Verified |
+| Local automated tests | 96 passed; latest local checks |
+| Hosted CI for development commit | Previously recorded at `99308e6`; latest changes pending hosted CI |
 | Development full-report repeatability | PASS at `99308e6` |
 | Development full-report Docker replicability | PASS at `99308e6` |
 | Clean clone and container startup | Verified |
@@ -546,9 +606,9 @@ The Dashboard verification files saved in the earlier evidence directory include
 | Development Dashboard valid/invalid/recovery | Verified by operation report at `c75a90c` |
 | Final release clean-clone browser demonstration | Pending |
 | Formal Release installation | Pending |
-| Published Docker image verification | Pending |
+| Published Docker image verification | Frontend v1.0.2 pull and environment checks passed; backend 0.2.0 pending |
 | Final CI and evidence permalinks | Pending |
-| Peer review and collaboration evidence | Pending |
+| Peer review and collaboration evidence | Initial approval reported; latest substantive review and required collaboration evidence pending |
 
 Final release evidence will be captured separately using the final demonstrated commit.
 
@@ -572,8 +632,10 @@ The application is an exploratory quality monitoring tool rather than a predicti
 
 Agreement tests establish consistency of the declared processing outputs, not scientific validity.
 
-## 17. Author
+## 17. Project Member
 
-Ian Shih
+| Name | GitHub username | Role |
+|---|---|---|
+| Ian Shih | [ian90322-sketch](https://github.com/ian90322-sketch) | Individual project author |
 
 3R Course Final Project
